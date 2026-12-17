@@ -1,0 +1,565 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" content="#0D3B8C">
+<title>1분 보험 상담 사전 체크 | 신한라이프 이창민</title>
+<!--
+  ────────────────────────────────────────────────────────────────
+  신한라이프 보험 상담 사전 설문 (단일 HTML 파일)
+  - 이름·연락처·본인인증 없이 오픈채팅 닉네임만 받습니다.
+  - 구글 폼과 같은 7개 문항입니다.
+  ────────────────────────────────────────────────────────────────
+  [구글 시트 연동 방법]
+  1) 응답을 쌓을 스프레드시트에서 확장 프로그램 → Apps Script 를 열고 아래를 붙여넣습니다.
+
+     function doPost(e) {
+       const sheet = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('설문지 응답 시트1');
+       const d = JSON.parse(e.postData.contents);
+       sheet.appendRow([
+         new Date(), d.nickname, (d.topics || []).join(', '), d.ageGender,
+         d.premiumNow, d.premiumGoal, d.diagnosis, d.note
+       ]);
+       return ContentService.createTextOutput(JSON.stringify({ok: true}))
+         .setMimeType(ContentService.MimeType.JSON);
+     }
+
+  2) 배포 → 새 배포 → 유형 '웹 앱', 액세스 '모든 사용자' 로 배포하고 나온 /exec 주소를
+     아래 SURVEY.endpoint 에 넣습니다.
+  3) endpoint 가 비어 있으면 미리보기 모드로 동작하며 아무 곳에도 전송하지 않습니다.
+-->
+<style>
+  :root{
+    --navy:#0D3B8C;
+    --navy-deep:#08275E;
+    --navy-soft:#EEF3FD;
+    --blue:#2F6BE0;
+    --ink:#111827;
+    --muted:#6B7688;
+    --line:#DFE5EE;
+    --paper:#F4F6FB;
+    --paper-fade:rgba(244,246,251,0);
+    --white:#fff;
+    --gold:#FFC24B;
+    --ok:#12805C;
+    --radius:20px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --navy:#4C82E8; --navy-deep:#071A3D; --navy-soft:#16233A;
+      --ink:#EAEFF8; --muted:#9AA7BC; --line:#26344A; --paper:#0A101C; --paper-fade:rgba(10,16,28,0); --white:#121A28;
+      --ok:#4FC79B;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0; background:var(--paper); color:var(--ink);
+    font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Pretendard","Malgun Gothic","Noto Sans KR",sans-serif;
+    font-size:15px; line-height:1.5; -webkit-font-smoothing:antialiased;
+    padding-bottom:calc(104px + env(safe-area-inset-bottom));
+  }
+  .wrap{max-width:460px; margin:0 auto}
+
+  /* ── 상단 ───────────────────────────── */
+  .top{
+    background:linear-gradient(165deg,#1550B4 0%,var(--navy) 55%,var(--navy-deep) 100%);
+    color:#fff; padding:calc(22px + env(safe-area-inset-top)) 22px 54px; position:relative; overflow:hidden;
+    border-radius:0 0 30px 30px;
+  }
+  .top::after{
+    content:""; position:absolute; right:-70px; top:-90px; width:230px; height:230px; border-radius:50%;
+    background:radial-gradient(circle,rgba(255,255,255,.18),rgba(255,255,255,0) 70%);
+  }
+  .top::before{
+    content:""; position:absolute; left:-50px; bottom:-110px; width:200px; height:200px; border-radius:50%;
+    background:radial-gradient(circle,rgba(255,194,75,.22),rgba(255,255,255,0) 70%);
+  }
+  .brand{display:flex; align-items:center; gap:8px; font-size:11.5px; letter-spacing:.06em; color:rgba(255,255,255,.78); font-weight:600}
+  .mark{width:20px; height:20px; border-radius:6px; background:rgba(255,255,255,.16); display:grid; place-items:center}
+  .mark svg{width:12px;height:12px}
+  h1{position:relative; margin:14px 0 8px; font-size:27px; line-height:1.3; font-weight:800; letter-spacing:-.03em}
+  h1 em{font-style:normal; color:var(--gold)}
+  .sub{position:relative; margin:0; font-size:13.5px; line-height:1.6; color:rgba(255,255,255,.78)}
+  .badges{position:relative; display:flex; flex-wrap:wrap; gap:6px; margin-top:18px}
+  .badge{
+    display:inline-flex; align-items:center; gap:5px; font-size:11.5px; font-weight:700; color:#fff;
+    background:rgba(255,255,255,.14); border:1px solid rgba(255,255,255,.22); border-radius:999px; padding:6px 11px;
+  }
+  .badge svg{width:12px;height:12px}
+  .badge.key{background:#fff; color:var(--navy); border-color:#fff}
+
+  /* ── 진행률 ─────────────────────────── */
+  .meter{
+    position:sticky; top:0; z-index:20; margin:-30px 16px 0;
+    background:var(--white); border:1px solid var(--line); border-radius:16px;
+    box-shadow:0 10px 26px -18px rgba(8,39,94,.45); padding:12px 14px;
+  }
+  .meter-row{display:flex; align-items:center; justify-content:space-between; font-size:11.5px; color:var(--muted); font-weight:600}
+  .meter-row b{color:var(--navy); font-weight:800}
+  .bar{height:5px; border-radius:99px; background:var(--line); margin-top:8px; overflow:hidden}
+  .bar i{display:block; height:100%; width:0%; border-radius:99px; background:linear-gradient(90deg,#3D74D8,var(--navy)); transition:width .35s cubic-bezier(.2,.8,.2,1)}
+
+  /* ── 문항 ───────────────────────────── */
+  main{padding:16px 16px 0}
+  .q{
+    background:var(--white); border:1px solid var(--line); border-radius:var(--radius);
+    padding:18px 16px 16px; margin-bottom:12px;
+  }
+  .q.invalid{border-color:#E4572E; box-shadow:0 0 0 3px rgba(228,87,46,.10)}
+  .qhead{display:flex; gap:10px; align-items:flex-start}
+  .qno{
+    flex:0 0 auto; width:22px; height:22px; border-radius:8px; background:var(--navy-soft); color:var(--navy);
+    font-size:12px; font-weight:800; display:grid; place-items:center; margin-top:1px;
+  }
+  .qhead h2{margin:0; font-size:16px; font-weight:800; letter-spacing:-.02em; line-height:1.4}
+  .req{color:var(--blue); font-size:14px; margin-left:2px}
+  .opt-tag{font-size:10.5px; font-weight:700; color:var(--muted); background:var(--paper); border-radius:6px; padding:2px 6px; margin-left:5px; vertical-align:2px; letter-spacing:0}
+  .hint{margin:6px 0 0; font-size:12.5px; color:var(--muted); line-height:1.55}
+
+  .field{margin-top:14px}
+  input.text, textarea{
+    width:100%; font:inherit; font-size:15px; color:var(--ink); background:var(--paper);
+    border:1.5px solid var(--line); border-radius:14px; padding:14px 14px; outline:none;
+    transition:border-color .15s, background .15s;
+  }
+  input.text::placeholder, textarea::placeholder{color:#9AA4B5}
+  input.text:focus, textarea:focus{border-color:var(--blue); background:var(--white)}
+  textarea{min-height:96px; resize:vertical; line-height:1.55}
+  .count{text-align:right; font-size:11px; color:var(--muted); margin-top:5px}
+
+  .opts{margin-top:14px; display:grid; gap:8px}
+  .opts.two{grid-template-columns:1fr 1fr}
+  .opts.four{grid-template-columns:repeat(4,1fr); gap:6px}
+  .opt{
+    appearance:none; font:inherit; text-align:left; cursor:pointer;
+    background:var(--white); border:1.5px solid var(--line); border-radius:14px; color:var(--ink);
+    padding:14px 13px; display:flex; align-items:center; gap:10px; min-height:52px;
+    transition:border-color .15s, background .15s, transform .1s;
+  }
+  .opt:active{transform:scale(.985)}
+  .opt .mk{
+    flex:0 0 auto; width:20px; height:20px; border-radius:50%; border:1.5px solid #C6CFDD; display:grid; place-items:center;
+    transition:border-color .15s, background .15s;
+  }
+  .opt .mk.sq{border-radius:7px}
+  .opt .mk svg{width:12px; height:12px; opacity:0; transform:scale(.6); transition:opacity .15s, transform .15s}
+  .opt .tx{flex:1 1 auto; min-width:0; font-size:14.5px; font-weight:600; letter-spacing:-.01em}
+  .opt .note{display:block; margin-top:2px; font-size:11.5px; font-weight:600; color:var(--muted); letter-spacing:0}
+  .opt.on{border-color:var(--navy); background:var(--navy-soft)}
+  .opt.on .mk{background:var(--navy); border-color:var(--navy)}
+  .opt.on .mk svg{opacity:1; transform:scale(1); color:#fff}
+  .opt.on .tx{color:var(--navy); font-weight:800}
+  @media (prefers-color-scheme: dark){ .opt.on .tx{color:#A9C4F7} }
+
+  .opts.four .opt{flex-direction:column; align-items:flex-start; gap:6px; min-height:0; padding:11px 10px}
+  .opts.four .opt .tx{font-size:13.5px}
+  .opts.two .opt{min-height:50px}
+
+  .other{margin-top:8px; display:none}
+  .other.open{display:block}
+
+  /* ── 하단 CTA ───────────────────────── */
+  .cta{
+    position:fixed; left:0; right:0; bottom:0; z-index:30;
+    padding:14px 16px calc(10px + env(safe-area-inset-bottom));
+    background:linear-gradient(to top, var(--paper) 62%, var(--paper-fade));
+    backdrop-filter:blur(6px);
+  }
+  .cta-in{max-width:460px; margin:0 auto}
+  .cta button{
+    width:100%; appearance:none; border:0; cursor:pointer; font:inherit; font-size:16px; font-weight:800;
+    color:#fff; background:linear-gradient(180deg,#1550B4,var(--navy)); border-radius:16px; padding:17px 16px;
+    box-shadow:0 12px 24px -12px rgba(13,59,140,.75); display:flex; align-items:center; justify-content:center; gap:8px;
+    transition:transform .12s, opacity .2s;
+  }
+  .cta button:active{transform:scale(.985)}
+  .cta button svg{width:17px;height:17px}
+  .cta .tip{text-align:center; font-size:11.5px; color:var(--muted); margin:8px 0 0}
+
+  /* ── 완료 화면 ──────────────────────── */
+  .done{display:none; padding:34px 22px 10px; text-align:center}
+  .done.show{display:block}
+  .done .tick{
+    width:70px; height:70px; margin:0 auto 16px; border-radius:50%; display:grid; place-items:center;
+    background:var(--navy-soft); color:var(--navy);
+  }
+  .done .tick svg{width:34px;height:34px}
+  .done h2{margin:0 0 8px; font-size:21px; font-weight:800; letter-spacing:-.02em}
+  .done p{margin:0 auto; max-width:310px; font-size:13.5px; color:var(--muted); line-height:1.65}
+  .summary{
+    margin:20px 0 0; text-align:left; background:var(--white); border:1px solid var(--line);
+    border-radius:16px; padding:14px 16px;
+  }
+  .summary .row{display:flex; gap:10px; padding:7px 0; font-size:13px; border-bottom:1px dashed var(--line)}
+  .summary .row:last-child{border-bottom:0}
+  .summary .k{flex:0 0 84px; color:var(--muted); font-weight:600; font-size:12.5px}
+  .summary .v{flex:1 1 auto; font-weight:600; word-break:break-word}
+  .again{
+    margin-top:16px; appearance:none; background:var(--white); border:1.5px solid var(--line); color:var(--ink);
+    font:inherit; font-size:13.5px; font-weight:700; padding:12px 18px; border-radius:13px; cursor:pointer;
+  }
+  .demo{
+    margin:16px auto 0; max-width:330px; font-size:11px; color:var(--muted); line-height:1.6;
+    background:var(--white); border:1px dashed var(--line); border-radius:12px; padding:10px 12px;
+  }
+  .demo b{color:var(--ink)}
+  .foot{margin:26px 4px 0; font-size:11px; color:var(--muted); line-height:1.7; text-align:center}
+  .foot b{color:var(--ink); font-weight:600}
+  .err{display:none; margin:12px 0 0; font-size:12px; color:#C8402A; text-align:center}
+  .err.show{display:block}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <header class="top">
+    <div class="brand">
+      <span class="mark">
+        <svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 8l7-5 7 5v8l-7 5-7-5Z"/></svg>
+      </span>
+      SHINHAN LIFE · 상담 설계사 이창민
+    </div>
+    <h1>보험, 어디부터<br><em>손봐야 할지</em> 1분 체크</h1>
+    <p class="sub">지금 내 보험료가 적정한지, 보장이 빠진 곳은 없는지<br>7개 문항으로 먼저 확인해 드려요.</p>
+    <div class="badges">
+      <span class="badge key">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 12l2 2 4-4"/><circle cx="12" cy="12" r="9"/></svg>
+        이름·연락처·본인인증 없음
+      </span>
+      <span class="badge">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+        1분 완료
+      </span>
+      <span class="badge">카톡 오픈채팅으로 답장</span>
+    </div>
+  </header>
+
+  <div class="meter" id="meter">
+    <div class="meter-row"><span>작성 진행</span><span><b id="step">0</b> / 6 문항</span></div>
+    <div class="bar"><i id="bar"></i></div>
+  </div>
+
+  <main id="form">
+    <!-- 1 -->
+    <section class="q" data-q="nickname">
+      <div class="qhead"><span class="qno">1</span>
+        <div><h2>오픈채팅 닉네임 <span class="req">*</span></h2>
+          <p class="hint">상담 매칭에만 사용해요. 어떤 분인지 알 수 있도록 오픈채팅에서 쓰는 닉네임을 적어주세요.</p>
+        </div>
+      </div>
+      <div class="field"><input class="text" id="nickname" type="text" autocomplete="off" placeholder="예: 보험이고민"></div>
+    </section>
+
+    <!-- 2 -->
+    <section class="q" data-q="topics">
+      <div class="qhead"><span class="qno">2</span>
+        <div><h2>가장 궁금한 부분 <span class="req">*</span></h2>
+          <p class="hint">복수 선택 가능해요. 지금 가장 궁금한 것을 골라주세요.</p>
+        </div>
+      </div>
+      <div class="opts" id="topics">
+        <button type="button" class="opt" data-v="현재 보험료가 적정한지 점검하고 싶어요"><span class="mk sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">현재 보험료가 적정한지 점검하고 싶어요</span></button>
+        <button type="button" class="opt" data-v="갱신형 보험 비갱신 전환이 궁금해요"><span class="mk sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">갱신형 보험 → 비갱신 전환이 궁금해요</span></button>
+        <button type="button" class="opt" data-v="암·뇌·심장 진단비 보장이 충분한지 궁금해요"><span class="mk sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">암·뇌·심장 진단비가 충분한지 궁금해요</span></button>
+        <button type="button" class="opt" data-v="보험금 청구·보장 관련 문의가 있어요"><span class="mk sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">보험금 청구·보장 문의가 있어요</span></button>
+        <button type="button" class="opt" data-v="연금보험 · 저축보험(노후·목돈 준비)이 궁금해요"><span class="mk sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">연금보험 · 저축보험(노후·목돈 준비)<span class="note">노후 생활비, 목돈 마련</span></span></button>
+        <button type="button" class="opt" data-v="변액보험(펀드·수익률 관리)이 궁금해요"><span class="mk sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">변액보험(펀드·수익률 관리)<span class="note">투자형 보험, 수익률이 궁금해요</span></span></button>
+        <button type="button" class="opt" id="other-btn" data-v="기타"><span class="mk sq"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">기타 <span class="note">직접 적어주세요</span></span></button>
+      </div>
+      <div class="other" id="other-wrap"><input class="text" id="other" type="text" placeholder="궁금한 점을 자유롭게 적어주세요"></div>
+    </section>
+
+    <!-- 3 -->
+    <section class="q" data-q="age">
+      <div class="qhead"><span class="qno">3</span>
+        <div><h2>연령대 / 성별 <span class="req">*</span></h2>
+          <p class="hint">보험료 비교 기준을 맞추기 위해서만 사용해요.</p>
+        </div>
+      </div>
+      <div class="opts four" id="age">
+        <button type="button" class="opt" data-v="20대"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">20대</span></button>
+        <button type="button" class="opt" data-v="30대"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">30대</span></button>
+        <button type="button" class="opt" data-v="40대"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">40대</span></button>
+        <button type="button" class="opt" data-v="50대 이상"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">50대+</span></button>
+      </div>
+      <div class="opts two" id="gender" style="margin-top:6px">
+        <button type="button" class="opt" data-v="남성"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">남성</span></button>
+        <button type="button" class="opt" data-v="여성"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">여성</span></button>
+      </div>
+    </section>
+
+    <!-- 4 -->
+    <section class="q" data-q="now">
+      <div class="qhead"><span class="qno">4</span>
+        <div><h2>현재 내고 계신 월 보험료 <span class="req">*</span></h2>
+          <p class="hint">대략적인 금액이면 충분해요. 모두 합친 금액으로 골라주세요.</p>
+        </div>
+      </div>
+      <div class="opts" id="now">
+        <button type="button" class="opt" data-v="5만 원 미만"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">5만 원 미만</span></button>
+        <button type="button" class="opt" data-v="5~10만 원"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">5~10만 원</span></button>
+        <button type="button" class="opt" data-v="10~15만 원"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">10~15만 원</span></button>
+        <button type="button" class="opt" data-v="15~20만 원"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">15~20만 원</span></button>
+        <button type="button" class="opt" data-v="20만 원 이상"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">20만 원 이상</span></button>
+        <button type="button" class="opt" data-v="잘 모름"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">잘 모름</span></button>
+      </div>
+    </section>
+
+    <!-- 5 -->
+    <section class="q" data-q="goal">
+      <div class="qhead"><span class="qno">5</span>
+        <div><h2>부담 없이 생각하시는 적정 월 보험료 <span class="req">*</span></h2>
+          <p class="hint">보장은 챙기되 무리하지 않는 선이에요.</p>
+        </div>
+      </div>
+      <div class="opts" id="goal">
+        <button type="button" class="opt" data-v="5만 원대"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">5만 원대</span></button>
+        <button type="button" class="opt" data-v="10만 원 안팎"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">10만 원 안팎</span></button>
+        <button type="button" class="opt" data-v="15만 원 안팎"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">15만 원 안팎</span></button>
+        <button type="button" class="opt" data-v="보장만 좋으면 상관없음"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">보장만 좋으면 상관없어요</span></button>
+      </div>
+    </section>
+
+    <!-- 6 -->
+    <section class="q" data-q="diag">
+      <div class="qhead"><span class="qno">6</span>
+        <div><h2>원하시는 암·뇌·심장 진단비 수준 <span class="req">*</span></h2>
+          <p class="hint">진단받았을 때 한 번에 받는 금액이에요. 감이 안 오시면 ‘추천 희망’을 골라주세요.</p>
+        </div>
+      </div>
+      <div class="opts" id="diag">
+        <button type="button" class="opt" data-v="각 1~2천만 원(실속)"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">각 1~2천만 원 <span class="opt-tag">실속</span><span class="note">보험료를 낮추고 핵심만</span></span></button>
+        <button type="button" class="opt" data-v="각 3천만 원(표준)"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">각 3천만 원 <span class="opt-tag">표준</span><span class="note">치료비와 소득 공백을 함께</span></span></button>
+        <button type="button" class="opt" data-v="각 5천만 원 이상(든든)"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">각 5천만 원 이상 <span class="opt-tag">든든</span><span class="note">표적항암·간병까지 넉넉히</span></span></button>
+        <button type="button" class="opt" data-v="잘 몰라서 추천 희망"><span class="mk"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg></span><span class="tx">잘 몰라서 추천 희망</span></button>
+      </div>
+    </section>
+
+    <!-- 7 -->
+    <section class="q" data-q="note">
+      <div class="qhead"><span class="qno">7</span>
+        <div><h2>현재 가입된 보험이나 남기고 싶은 말씀 <span class="opt-tag">선택</span></h2>
+          <p class="hint">예: 2019년 암보험 가입, 실손은 유지하고 싶어요.</p>
+        </div>
+      </div>
+      <div class="field">
+        <textarea id="note" maxlength="400" placeholder="자유롭게 적어주세요 (건너뛰어도 괜찮아요)"></textarea>
+        <div class="count"><span id="count">0</span> / 400</div>
+      </div>
+    </section>
+
+    <div class="err" id="err">필수 문항을 모두 선택해 주세요.</div>
+    <p class="foot">
+      남겨주신 내용은 상담 자료로만 사용하고,<br>다른 곳에 공유하지 않습니다.<br>
+      <b>신한라이프 · 보험설계사 이창민</b>
+    </p>
+  </main>
+
+  <!-- 완료 -->
+  <section class="done" id="done">
+    <div class="tick">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M4 12.5l5 5L20 6.5"/></svg>
+    </div>
+    <h2>접수됐어요!</h2>
+    <p>남겨주신 내용으로 <b>지금 보험료와 보장</b>을 비교해<br>오픈채팅으로 답장드릴게요.</p>
+    <div class="summary" id="summary"></div>
+    <button class="again" id="again">다시 작성해 보기</button>
+    <div class="demo" id="demo" hidden>
+      <b>미리보기 모드</b> — 지금은 실제 전송 없이 화면만 확인하는 상태예요.<br>
+      구글 시트 연동 주소를 넣으면 이 화면에서 바로 응답이 저장됩니다.
+    </div>
+  </section>
+</div>
+
+<div class="cta" id="cta">
+  <div class="cta-in">
+    <button id="submit" type="button">
+      상담 신청하기
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h13"/><path d="M13 6l6 6-6 6"/></svg>
+    </button>
+    <p class="tip">이름·연락처·본인인증 없이 1분이면 끝나요</p>
+  </div>
+</div>
+
+<script>
+(function () {
+  "use strict";
+
+  /* ── 배포 설정 ─────────────────────────────────────────
+     endpoint 에 Apps Script 웹앱(/exec) 주소를 넣으면 응답이 전송됩니다.
+     비어 있으면 미리보기 모드로 동작하고 아무 곳에도 보내지 않습니다. */
+  var SURVEY = {
+    endpoint: "https://script.google.com/macros/s/AKfycby_KG9_NO6Cr7YuUjQwQnz-R6BQ11956sSHMIacQGakg8_NQ7VcH1fOPUd7B16FBIXp/exec",
+    formUrl: "https://forms.gle/KZ1cXjtiz1PdW3im8"
+  };
+
+  var answers = { topics: [], age: "", gender: "", now: "", goal: "", diag: "" };
+  var REQUIRED = 6;
+
+  var $ = function (id) { return document.getElementById(id); };
+
+  function optsOf(id) { return Array.prototype.slice.call($(id).querySelectorAll(".opt")); }
+
+  /* 단일 선택 그룹 */
+  function bindSingle(id, key) {
+    optsOf(id).forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        optsOf(id).forEach(function (b) { b.classList.remove("on"); });
+        btn.classList.add("on");
+        answers[key] = btn.getAttribute("data-v");
+        btn.closest(".q").classList.remove("invalid");
+        refresh();
+      });
+    });
+  }
+
+  /* 복수 선택 그룹 */
+  function bindMulti() {
+    optsOf("topics").forEach(function (btn) {
+      btn.addEventListener("click", function () {
+        var v = btn.getAttribute("data-v");
+        var i = answers.topics.indexOf(v);
+        if (i >= 0) { answers.topics.splice(i, 1); btn.classList.remove("on"); }
+        else { answers.topics.push(v); btn.classList.add("on"); }
+        if (v === "기타") {
+          var open = answers.topics.indexOf("기타") >= 0;
+          $("other-wrap").classList.toggle("open", open);
+          if (open) setTimeout(function () { $("other").focus(); }, 60);
+        }
+        if (answers.topics.length) btn.closest(".q").classList.remove("invalid");
+        refresh();
+      });
+    });
+  }
+
+  function answered() {
+    var n = 0;
+    if ($("nickname").value.trim()) n++;
+    if (answers.topics.length) n++;
+    if (answers.age && answers.gender) n++;
+    if (answers.now) n++;
+    if (answers.goal) n++;
+    if (answers.diag) n++;
+    return n;
+  }
+
+  function refresh() {
+    var n = answered();
+    $("step").textContent = n;
+    $("bar").style.width = Math.round((n / REQUIRED) * 100) + "%";
+    $("submit").style.opacity = n >= REQUIRED ? "1" : ".94";
+  }
+
+  bindSingle("age", "age");
+  bindSingle("gender", "gender");
+  bindSingle("now", "now");
+  bindSingle("goal", "goal");
+  bindSingle("diag", "diag");
+  bindMulti();
+
+  $("nickname").addEventListener("input", function () {
+    if (this.value.trim()) this.closest(".q").classList.remove("invalid");
+    refresh();
+  });
+  $("note").addEventListener("input", function () {
+    $("count").textContent = this.value.length;
+  });
+
+  function firstInvalid() {
+    if (!$("nickname").value.trim()) return document.querySelector('[data-q="nickname"]');
+    if (!answers.topics.length) return document.querySelector('[data-q="topics"]');
+    if (!answers.age || !answers.gender) return document.querySelector('[data-q="age"]');
+    if (!answers.now) return document.querySelector('[data-q="now"]');
+    if (!answers.goal) return document.querySelector('[data-q="goal"]');
+    if (!answers.diag) return document.querySelector('[data-q="diag"]');
+    return null;
+  }
+
+  function collect() {
+    var topics = answers.topics.map(function (t) {
+      if (t === "기타") {
+        var etc = $("other").value.trim();
+        return etc ? "기타: " + etc : "기타";
+      }
+      return t;
+    });
+    return {
+      nickname: $("nickname").value.trim(),
+      topics: topics,
+      ageGender: answers.age + " " + answers.gender,
+      premiumNow: answers.now,
+      premiumGoal: answers.goal,
+      diagnosis: answers.diag,
+      note: $("note").value.trim(),
+      submittedAt: new Date().toISOString()
+    };
+  }
+
+  function showDone(data, sent) {
+    var sum = [
+      ["닉네임", data.nickname],
+      ["궁금한 점", data.topics.join(", ")],
+      ["연령/성별", data.ageGender],
+      ["현재 보험료", data.premiumNow],
+      ["적정 보험료", data.premiumGoal],
+      ["희망 진단비", data.diagnosis]
+    ];
+    if (data.note) sum.push(["남긴 말씀", data.note]);
+    $("summary").innerHTML = sum.map(function (r) {
+      return '<div class="row"><span class="k">' + r[0] + '</span><span class="v">' + escapeHtml(r[1]) + "</span></div>";
+    }).join("");
+    $("demo").hidden = !!sent;
+    $("cta").style.display = "none";
+    $("meter").style.display = "none";
+    $("form").style.display = "none";
+    $("done").classList.add("show");
+    window.scrollTo(0, 0);
+  }
+
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, function (c) {
+      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
+    });
+  }
+
+  $("submit").addEventListener("click", function () {
+    var bad = firstInvalid();
+    $("err").classList.remove("show");
+    if (bad) {
+      document.querySelectorAll(".q.invalid").forEach(function (q) { q.classList.remove("invalid"); });
+      bad.classList.add("invalid");
+      bad.scrollIntoView({ behavior: "smooth", block: "center" });
+      $("err").classList.add("show");
+      return;
+    }
+    var data = collect();
+    if (!SURVEY.endpoint) { showDone(data, false); return; }
+
+    var btn = this;
+    btn.disabled = true;
+    btn.textContent = "보내는 중…";
+    fetch(SURVEY.endpoint, {
+      method: "POST",
+      mode: "no-cors",
+      headers: { "Content-Type": "text/plain;charset=utf-8" },
+      body: JSON.stringify(data)
+    }).then(function () {
+      showDone(data, true);
+    }).catch(function () {
+      btn.disabled = false;
+      btn.textContent = "상담 신청하기";
+      $("err").textContent = "전송이 잠시 지연되고 있어요. 잠시 후 다시 눌러주세요.";
+      $("err").classList.add("show");
+    });
+  });
+
+  $("again").addEventListener("click", function () { location.reload(); });
+
+  refresh();
+})();
+</script>
+</body>
+</html>
